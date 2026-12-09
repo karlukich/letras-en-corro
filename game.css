@@ -1,0 +1,29 @@
+/* Letras en Corro: crucigrama, palabra en formación y corro de letras */
+.board svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: visible;
+  --k0: #F76707; --k1: #F06595; --k2: #F06595; --k3: #E8590C }
+.cell rect { fill: var(--btn); stroke: color-mix(in srgb, var(--ink) 22%, transparent); stroke-width: .35 }
+.cell.on rect { fill: color-mix(in srgb, var(--k3) 22%, var(--btn)); stroke: var(--k3) }
+.cell.ok rect { fill: var(--k3); stroke: color-mix(in srgb, var(--k3) 70%, #000) }
+.cell text { font-family: 'Baloo 2', sans-serif; font-weight: 800; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none }
+.cell.ok text { fill: #fff }
+.cell.pop { animation: cpop .45s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center }
+@keyframes cpop { 0% { transform: scale(.4); opacity: .3 } 100% { transform: scale(1); opacity: 1 } }
+
+.prev rect { fill: var(--k1); opacity: 0; transition: opacity .15s }
+.prev rect.on { opacity: 1 } .prev rect.ok { fill: #2F9E44; opacity: 1 } .prev rect.extra { fill: var(--gold); opacity: 1 }
+.prev rect.again { fill: var(--muted); opacity: 1 } .prev rect.bad { fill: var(--bad); opacity: 1 }
+.prev text { font: 800 6px 'Baloo 2', sans-serif; letter-spacing: .6px; text-anchor: middle; dominant-baseline: central; fill: #fff; pointer-events: none }
+
+.wheel { fill: color-mix(in srgb, var(--k0) 16%, var(--btn)); stroke: color-mix(in srgb, var(--k0) 45%, transparent); stroke-width: .6 }
+.trail { fill: none; stroke: var(--k2); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; pointer-events: none }
+.node { transition: transform .3s ease }
+.node circle { fill: var(--btn); stroke: var(--k0); stroke-width: .7 }
+.node text { font-family: 'Baloo 2', sans-serif; font-weight: 800; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none }
+.node .q { display: none }
+.node.sel circle { fill: var(--k1); stroke: var(--k1) } .node.sel text { fill: #fff }
+.node.hid circle { fill: color-mix(in srgb, var(--muted) 55%, var(--btn)); stroke: var(--muted); stroke-dasharray: 1.5 1 }
+.node.hid .ch { display: none } .node.hid .q { display: inline; fill: #fff }
+.shuf { cursor: pointer }
+.shuf circle { fill: var(--btn); stroke: color-mix(in srgb, var(--k0) 50%, transparent); stroke-width: .5 }
+.shuf path { fill: none; stroke: var(--k0); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+@media (prefers-reduced-motion: reduce) { .node { transition: none } .cell.pop { animation: none } }
