@@ -76,7 +76,30 @@ chk(WORLD_DATA.length === 11 && WORLD_DATA.slice(0, 10).every(w => w.news && w.i
     if (subs.length >= E.EXTRA_GIFT) ex = subs }
   const st = E.newState(lv), h0 = st.hints; ex.slice(0, E.EXTRA_GIFT).forEach(w => chk(E.submit(st, E.pathFor(st, w)).kind === 'extra', 'extra ' + w));
   chk(st.hints === h0 + 1, 'extras dan una pista'); chk(E.submit(st, E.pathFor(st, ex[0])).kind === 'extraAgain', 'extra repetida') }
-{ const a = E.makeLevel(140, 'medio', 20261209), b = E.makeLevel(140, 'medio', 20261209); chk(JSON.stringify(a.words) === JSON.stringify(b.words), 'mismo día, mismo reto') }
+{ const a = E.makeLevel(140, 'medio', 20261209, true), b = E.makeLevel(140, 'medio', 20261209, true), c = E.makeLevel(140, 'medio', 20261210, true);
+  chk(JSON.stringify(a.words) === JSON.stringify(b.words), 'mismo día, mismo reto'); chk(a.letters.sort().join() !== c.letters.sort().join(), 'otro día, otro reto') }
+// variedad (la queja «repite muchas veces las opciones»): en los niveles 1-600 de cada modo (historia y sin fin) ningún juego de letras se repite
+// en 150 niveles y el reto diario no coincide con ninguno; en la historia (1-300) ninguna palabra del crucigrama sale en más de 2 niveles de cada 30
+const juego = lv => [...lv.letters].sort().join(''), story = new Set();
+for (const mode of ['facil', 'medio', 'dificil']) {
+  const seen = {}, at = {}; let gap = Infinity, rep = 0, worse = '';
+  for (let l = 1; l <= 600; l++) { const lv = E.makeLevel(l, mode), j = juego(lv); story.add(j);
+    if (seen[j]) gap = Math.min(gap, l - seen[j]); seen[j] = l;
+    if (l <= 300) for (const o of lv.words) (at[o.w] = at[o.w] || []).push(l) }
+  for (const w in at) for (const x of at[w]) { const n = at[w].filter(y => y >= x && y < x + 30).length; if (n > rep) { rep = n; worse = `${w} ${at[w].join(',')}` } }
+  chk(gap >= 150, `juego de letras repetido a ${gap} niveles (${mode})`);
+  chk(rep <= 2, `palabra en ${rep} niveles de 30 (${mode}): ${worse}`);
+  // generado en frío (sin los niveles anteriores en memoria) sale igual y rápido
+  for (const l of [30, 150, 240, 300, 330]) { E.MEMO.delete(mode + l); const warm = JSON.stringify(E.makeLevel(l, mode).words);
+    for (const k of [...E.MEMO.keys()]) if (k.startsWith(mode)) E.MEMO.delete(k);
+    const t = Date.now(), cold = E.makeLevel(l, mode), ms = Date.now() - t; if (ms > worst) { worst = ms; worstAt = `${mode} ${l} en frío` }
+    chk(JSON.stringify(cold.words) === warm, `mismo nivel en frío ${mode} ${l}`) }
+}
+{ let hit = 0; const days = new Set();
+  for (let d = 0; d < 365; d++) { const t = new Date(Date.UTC(2026, 0, 1 + d)), key = t.getUTCFullYear() * 10000 + (t.getUTCMonth() + 1) * 100 + t.getUTCDate();
+    const j = juego(E.makeLevel(140, 'medio', key, true)); days.add(j); hit += story.has(j) }
+  chk(!hit, `el reto diario coincide ${hit} días con niveles de la historia`); chk(days.size >= 50, 'el reto diario varía: ' + days.size) }
+chk(worst < 300, `generación lenta: ${worst}ms (${worstAt})`);
 for (let w = 0; w < 10; w++) { const p = sp(w * 30 + 1); console.log(`mundo ${w + 1}: ${p.letters} letras, ${p.words} palabras, mín ${p.minLen}`, p.given ? 'pistas' : '', p.double ? 'dobles' : '', p.hidden ? 'tapada' : '', sp(w * 30 + 30).clock ? 'reloj jefe' : '', p.lives ? 'vidas' : '') }
 console.log(`fallos: ${fails} · generación más lenta: ${worst}ms (${worstAt})`);
 process.exit(fails ? 1 : 0);

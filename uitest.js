@@ -44,7 +44,7 @@ H.play(181); { const s = st(), hid = s.lv.hidden, P = H.GAME.nodes(); chk(hid >=
 H.play(241); { const s = st(), ok = s.lv.letters.map((_, k) => k).filter(k => H.eval(`slotOk(GAME.dbg(), ${k})`)); let bad = null;
   for (const a of ok) for (const b of ok) for (const c of ok) if (!bad && new Set([a, b, c]).size === 3 && !H.eval(`isWord(${JSON.stringify([a, b, c].map(k => s.lv.letters[k]).join(''))})`)) bad = [a, b, c];
   swipe(bad); chk(s.lives === s.lv.spec.lives - 1 && H.$('lives').innerHTML.includes('lost'), 'un corazón menos');
-  for (let k = 0; k < 10 && !H.ended(); k++) swipe(bad); chk(H.endTitle() === '¡Sin intentos!', 'perder sin corazones: ' + H.endTitle()) }
+  for (let k = 0; k < 10 && !H.ended(); k++) swipe(bad); chk(H.endTitle() === '¡Sin corazones!', 'perder sin corazones: ' + H.endTitle()) }
 // el jefe con reloj (mundo 6)
 H.play(180); chk(st().lv.seconds > 0, 'el jefe lleva reloj'); H.tick(st().lv.seconds + 5); chk(H.endTitle() === '¡Se acabó el tiempo!', 'perder por tiempo: ' + H.endTitle());
 H.play(179); chk(!st().lv.seconds && !H.$('meter').innerHTML.includes('Segundos'), 'nivel normal sin reloj');
@@ -53,5 +53,5 @@ H.store['corro.p.Ana.stats'] = JSON.stringify({ words: 499 });
 H.play(10, true); chk(st().lv.spec.letters === H.eval("levelSpec(140, 'medio').letters") && st().lv.spec.minLen === 4, 'el diario usa el nivel 140'); playAll();
 chk(JSON.parse(H.store['corro.p.Ana.days']).length === 1, 'racha diaria');
 const medals = JSON.parse(H.store['corro.p.Ana.medals']); chk(medals.includes('first') && medals.includes('w500'), 'medallas: ' + medals);
-chk(Object.keys(H.store).every(k => k.startsWith('corro.')), 'solo claves corro.*');
+chk(Object.keys(H.store).every(k => (k.startsWith('corro.') || k === 'juegos.current')), 'solo claves corro.*');
 console.log(`fallos: ${fails}`); process.exit(fails ? 1 : 0);

@@ -1,4 +1,4 @@
-// Motor de Letras en Corro: diccionario, reglas, bot y generador de crucigramas, sin DOM (se prueba con node test.js).
+// Motor de La Ventolera de Letras: diccionario, reglas, bot y generador de crucigramas, sin DOM (se prueba con node test.js).
 // Nivel: { letters: [letra por hueco del corro], words: [{ w, r, c, d (0 →, 1 ↓), cells: [índices] }], cells: [{ r, c, ch }],
 //          W, H, given: [celdas ya abiertas], hidden (hueco tapado o -1), hiddenAfter, solution: [orden de palabras del bot] }
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a;
@@ -43,25 +43,27 @@ function subwords(bi, minLen) {
 }
 
 // ---- crucigrama: coloca palabras cruzándose (sin tocarse de lado) dentro de maxW × maxH
-const K = (r, c) => (r + 64) * 256 + c + 64;
-function crossword(words, first, n, maxW, maxH, r) {
+const K = (r, c) => (r + 32) * 64 + c + 32; // rejilla de 64 × 64 con el origen en medio: el crucigrama cabe de sobra
+function crossword(words, first, n, maxW, maxH, r, avoid = new Set()) {
   let best = null;
   for (let a = 0; a < 14; a++) {
-    const key = new Map(words.map(w => [w, w.length + r() * 2.5]));
-    const order = words.filter(w => w !== first).sort((x, y) => key.get(y) - key.get(x));
-    const G = new Map(), Dir = new Map(), placed = []; let b = null, cross = 0;
+    // algo de preferencia por las largas, sin pasarse: con las más cortas el crucigrama se completa antes (y se genera la mitad de veces)
+    const key = new Map(words.map(w => [w, w.length / 2 + r() * 2.5 - (avoid.has(w) ? 100 : 0)]));
+    const order = words.filter(w => w !== first).sort((x, y) => key.get(y) - key.get(x)).slice(0, 4 * n); // las mejores bastan (y va rápido)
+    const G = new Uint8Array(4096), Dir = new Uint8Array(4096), placed = []; let b = null, cross = 0;
     const fits = (w, r0, c0, d) => {
       const dr = d, dc = 1 - d, L = w.length;
-      if (G.has(K(r0 - dr, c0 - dc)) || G.has(K(r0 + dr * L, c0 + dc * L))) return -1;
-      let x = 0;
-      for (let i = 0; i < L; i++) { const rr = r0 + dr * i, cc = c0 + dc * i, k = K(rr, cc), ch = G.get(k);
-        if (ch !== undefined) { if (ch !== w[i] || Dir.get(k) & (1 << d)) return -1; x++ }
-        else if (G.has(K(rr + dc, cc + dr)) || G.has(K(rr - dc, cc - dr))) return -1 }
       const h = Math.max(b.r1, r0 + dr * (L - 1)) - Math.min(b.r0, r0) + 1, wd = Math.max(b.c1, c0 + dc * (L - 1)) - Math.min(b.c0, c0) + 1;
-      return h > maxH || wd > maxW ? -1 : x || -1;
+      if (h > maxH || wd > maxW) return -1;
+      if (G[K(r0 - dr, c0 - dc)] || G[K(r0 + dr * L, c0 + dc * L)]) return -1;
+      let x = 0;
+      for (let i = 0; i < L; i++) { const rr = r0 + dr * i, cc = c0 + dc * i, k = K(rr, cc), ch = G[k];
+        if (ch) { if (ch !== w.charCodeAt(i) || Dir[k] & (1 << d)) return -1; x++ }
+        else if (G[K(rr + dc, cc + dr)] || G[K(rr - dc, cc - dr)]) return -1 }
+      return x || -1;
     };
     const put = (w, r0, c0, d) => {
-      for (let i = 0; i < w.length; i++) { const k = K(r0 + d * i, c0 + (1 - d) * i); G.set(k, w[i]); Dir.set(k, (Dir.get(k) || 0) | (1 << d)) }
+      for (let i = 0; i < w.length; i++) { const k = K(r0 + d * i, c0 + (1 - d) * i); G[k] = w.charCodeAt(i); Dir[k] |= 1 << d }
       const r1 = r0 + d * (w.length - 1), c1 = c0 + (1 - d) * (w.length - 1);
       b = b ? { r0: Math.min(b.r0, r0), r1: Math.max(b.r1, r1), c0: Math.min(b.c0, c0), c1: Math.max(b.c1, c1) } : { r0, r1, c0, c1 };
       placed.push({ w, r: r0, c: c0, d });
@@ -71,15 +73,16 @@ function crossword(words, first, n, maxW, maxH, r) {
     for (const w of order) {
       if (placed.length >= n) break;
       let opt = null;
-      for (const p of placed) for (let j = 0; j < p.w.length; j++) { const pr = p.r + p.d * j, pc = p.c + (1 - p.d) * j, d = 1 - p.d;
-        for (let i = 0; i < w.length; i++) { if (w[i] !== p.w[j]) continue;
+      for (const p of placed) for (let j = 0; j < p.w.length; j++) { const pr = p.r + p.d * j, pc = p.c + (1 - p.d) * j, d = 1 - p.d, pj = p.w.charCodeAt(j);
+        if (Dir[K(pr, pc)] === 3) continue; // casilla ya cruzada: no admite otra palabra
+        for (let i = 0; i < w.length; i++) { if (w.charCodeAt(i) !== pj) continue;
           const r0 = pr - d * i, c0 = pc - (1 - d) * i, x = fits(w, r0, c0, d);
           if (x > 0) { const s = x * 4 + r(); if (!opt || s > opt.s) opt = { s, r0, c0, d, x } } } }
       if (opt) { put(w, opt.r0, opt.c0, opt.d); cross += opt.x }
     }
     const area = (b.r1 - b.r0 + 1) * (b.c1 - b.c0 + 1), score = placed.length * 1000 + cross * 10 - area;
     if (!best || score > best.score) best = { score, placed, b };
-    if (placed.length >= n && a >= 3) break;
+    if (placed.length >= n && a >= 1) break;
   }
   return best;
 }
@@ -159,15 +162,32 @@ function finish(g, base, p, r) {
   }
   lv.solution = solve(lv); return lv.solution ? lv : null;
 }
-function generate(p, seed) {
-  const r = rng(seed), pool = bases(p.letters, p.double ? 'r' : 'd'); let best = null;
-  for (let t = 0, tries = 0; t < 400 && tries < 12; t++) {
-    const bi = pool[Math.floor(r() * pool.length)], base = dic().list[bi], subs = subwords(bi, p.minLen);
-    if (subs.length < Math.min(p.words, 3 + (p.letters > 4))) continue;
-    tries++;
-    const g = crossword(subs, base, p.words, p.maxW, p.maxH, r), lv = g && finish(g, base, p, r);
-    if (lv && (!best || lv.words.length > best.words.length)) best = lv;
-    if (best && best.words.length >= p.words) break;
+// Barajas de bases que sirven (una por juego de letras: sin anagramas repetidos, y con palabras de sobra). Un quinto (hasta 60)
+// queda reservado para el reto diario, igual en todos los modos; el resto se baraja aparte para cada modo de la historia.
+const shuffled = (a, key) => { const out = a.slice(), r = rng([...key].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261));
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]] } return out };
+function deck(L, kind, mode) {
+  const D = dic(), k = L + kind, key = mode + k;
+  if (D.bases[key]) return D.bases[key];
+  if (!D.bases['ok' + k]) { const seen = new Set();
+    const ok = bases(L, kind).filter(bi => { const a = [...D.list[bi]].sort().join(''); if (seen.has(a)) return false; seen.add(a);
+      return subwords(bi, L >= 6 ? 4 : 3).length >= (L > 4 ? 2 * L - 4 : 3) }); // tantas como el máximo de palabras del tamaño
+    const all = shuffled(ok, 'reserva' + k), res = Math.min(60, Math.floor(all.length / 5));
+    D.bases['diario' + k] = all.slice(0, res); D.bases['ok' + k] = all.slice(res) }
+  return D.bases[key] = mode === 'diario' ? D.bases[key] : shuffled(D.bases['ok' + k], key);
+}
+// calidad de un nivel: primero que tenga las palabras pedidas (o una menos), luego que no repita palabras recientes, luego más palabras
+const OK = 100000, GOOD = OK + 100; // OK: una palabra menos de las pedidas (nunca menos de 3), pero ninguna repetida
+const need = p => Math.max(Math.min(p.words, 3), p.words - 1);
+const quality = (lv, p, avoid) => !lv ? -1 : (lv.words.length >= need(p)) * 100000 - lv.words.filter(o => avoid.has(o.w)).length * 1000
+  + (lv.words.length >= p.words) * 100 + lv.words.length;
+// crucigrama sobre una base fija; las palabras de avoid (usadas en niveles recientes) solo entran si no hay otras
+function generate(p, seed, bi, avoid = new Set()) {
+  const r = rng(seed), base = dic().list[bi], subs = subwords(bi, p.minLen); let best = null;
+  for (let t = 0; t < 4; t++) {
+    const g = crossword(subs, avoid.has(base) ? null : base, p.words, p.maxW, p.maxH, r, avoid), lv = g && finish(g, base, p, r);
+    if (quality(lv, p, avoid) > quality(best, p, avoid)) best = lv;
+    if (quality(best, p, avoid) >= (t ? OK : GOOD)) break; // tras un intento completo vale con una palabra menos
   }
   return best;
 }
@@ -188,10 +208,36 @@ function levelSpec(l, mode = 'facil') {
     hidden: has('hidden') && (w === MECH_AT.hidden || boss || l % 2 === 1) ? 2 : 0, clock: has('clock') && (boss || (endless && l % 5 === 0)),
     lives: has('lives') ? M.lives : 0, hints: M.hints + (boss ? 1 : 0), sec: M.sec, world: w, boss };
 }
-function makeLevel(l, mode, seed) {
-  const p = levelSpec(l, mode); let lv = generate(p, seed);
-  for (let k = 1; !lv; k++) lv = generate({ ...p, words: Math.max(3, p.words - k), hidden: 0 }, seed + k); // red de seguridad: casi nunca hace falta
+// Variedad sin azar: cada nivel de la historia tiene sus propios huecos en la baraja de su modo (ninguna base se repite en los
+// niveles 1-300) y se queda con la base que no repite palabras ya salidas en su mundo; los niveles anteriores del mundo se generan
+// una vez y se guardan en MEMO. El reto diario sale de la reserva, que la historia no usa.
+const MEMO = new Map(), PICKS = {};
+const dayIndex = s => s > 19000000 ? Math.round(Date.UTC(Math.floor(s / 1e4), Math.floor(s / 100) % 100 - 1, s % 100) / 864e5) : s;
+const poolOf = p => p.letters + (p.double ? 'r' : 'd');
+// huecos por nivel (de 1 a 8): los que quepan sin que la baraja dé la vuelta antes de 150 niveles, mirando también el modo sin fin
+const picks = (k, n) => { if (PICKS[k]) return PICKS[k];
+  const use = Array.from({ length: 1200 }, (_, i) => +(poolOf(levelSpec(i + 1)) === k)); let most = 1, run = 0;
+  use.forEach((u, i) => { run += u - (use[i - 150] || 0); most = Math.max(most, run) });
+  return PICKS[k] = Math.max(1, Math.min(8, Math.floor(n / most))) };
+function makeLevel(l, mode = 'facil', seed = l * 7919, daily = false) {
+  const own = !daily && seed === l * 7919, mk = mode + l;
+  if (own && MEMO.has(mk)) return MEMO.get(mk);
+  const p = levelSpec(l, mode), k = poolOf(p), avoid = new Set();
+  let at, pick = 1;
+  if (daily) { const dk = deck(p.letters, k[1], 'diario'), o = dayIndex(seed); at = j => dk[(o + j * 7) % dk.length] }
+  else { const dk = deck(p.letters, k[1], mode); let o = 0; pick = picks(k, dk.length);
+    for (let i = 1; i < l; i++) o += poolOf(levelSpec(i, mode)) === k;
+    for (let i = l - (l - 1) % WORLD_LEN; i < l; i++) makeLevel(i, mode).words.forEach(x => avoid.add(x.w));
+    at = j => dk[(o * pick + j) % dk.length] }
+  // primero la base con más palabras sin estrenar en el mundo
+  const fresh = j => subwords(at(j), p.minLen).filter(w => !avoid.has(w)).length, cand = [...Array(pick).keys()].map(j => [j, fresh(j)]).sort((a, b) => b[1] - a[1]);
+  let lv = null;
+  for (const [j, f] of cand) { if (lv && f < need(p)) break; // con tan pocas palabras nuevas ya no puede mejorar
+    const v = generate(p, seed + j, at(j), avoid); if (quality(v, p, avoid) > quality(lv, p, avoid)) lv = v; if (quality(lv, p, avoid) >= OK) break }
+  // red de seguridad (casi nunca hace falta): menos palabras y sin letra tapada
+  for (let k = 1; !lv; k++) lv = generate({ ...p, words: Math.max(3, p.words - k), hidden: 0 }, seed + k, at(k % pick), avoid);
   lv.seconds = p.clock ? Math.ceil(lv.cells.length * p.sec) + 20 : 0;
+  if (own) MEMO.set(mk, lv);
   return lv;
 }
-if (typeof module !== 'undefined') module.exports = { rng, dic, extraSet, isWord, subwords, bases, crossword, newState, slotOk, submit, hint, pathFor, solve, won, generate, levelSpec, makeLevel, WORLD_LEN, MECH_AT, MODE_TUNE, EXTRA_GIFT };
+if (typeof module !== 'undefined') module.exports = { deck, MEMO, rng, dic, extraSet, isWord, subwords, bases, crossword, newState, slotOk, submit, hint, pathFor, solve, won, generate, levelSpec, makeLevel, WORLD_LEN, MECH_AT, MODE_TUNE, EXTRA_GIFT };

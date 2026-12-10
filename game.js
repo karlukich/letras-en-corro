@@ -1,4 +1,4 @@
-// Letras en Corro: crucigrama arriba, corro de letras abajo y trazo con el dedo. Las reglas están en engine.js; el armazón (shell.js) pone el resto.
+// La Ventolera de Letras: crucigrama arriba, corro de letras abajo y trazo con el dedo. Las reglas están en engine.js; el armazón (shell.js) pone el resto.
 const GAME = (() => {
 const VW = 100;
 let st = null, svgEl = null, G = null, order = [], path = [], finger = null, refs = {}, pop = new Set();
@@ -72,8 +72,8 @@ function play(p) {
     return S.tip(res.gift ? `¡${W} es una palabra extra! Ganas una pista.` : `${W}: palabra extra. Cada ${EXTRA_GIFT} extras, una pista.`) }
   if (res.kind === 'extraAgain') { S.sfx('soft'); flash(res.w, 'again'); return S.tip(`${W} ya la tenías como extra.`) }
   if (res.kind === 'bad') { S.sfx('bump'); S.buzz([20, 30, 20]); S.shake(); flash(res.w, 'bad'); hud(!!st.lv.spec.lives);
-    if (res.dead) return S.end(false, { why: 'lives', title: '¡Sin intentos!', sub: 'Las nubes de tinta se han llenado. Respira y vuelve a probar con calma.' });
-    if (st.lv.spec.lives) S.tip(`${W} no es una palabra: pierdes un corazón.`) }
+    if (res.dead) return S.end(false, { why: 'lives', title: '¡Sin corazones!', sub: 'Solo restan corazón las palabras que no existen. Si dudas, usa una pista o baraja las letras.' });
+    S.tip(st.lv.spec.lives ? `${W} no es una palabra: pierdes un corazón.` : `${W} no está en el diccionario. Prueba otra.`) }
 }
 
 // ---- dedo: se busca la letra por geometría (en el móvil el puntero se queda en el elemento donde empezó el toque)
@@ -101,7 +101,7 @@ function move(e) {
 function lift() {
   if (!path.length) return;
   const p = path; path = []; finger = null; drawNodes(); drawTrail();
-  if (p.length >= 3 && !S.done) play(p);
+  if (p.length >= 3 && !S.done) play(p); else if (p.length === 2) S.tip('Las palabras tienen al menos tres letras.');
 }
 function shuffle() {
   const n = order.length, prev = order.join();
@@ -112,13 +112,13 @@ function useHint() {
   if (!st || S.done) return;
   const res = hint(st); if (!res) return;
   pop = new Set([res.cell, ...cellsOf(res.auto)]); S.sfx('drop'); S.buzz(8);
-  if (res.unhid) { S.sfx('crack'); S.tip('¡La letra tapada se ha destapado!') }
+  S.tip(res.unhid ? '¡La letra tapada se ha destapado!' : st.hintsUsed === 1 ? 'Cada pista usada resta una estrella al ganar (siempre te queda una).' : ''); if (res.unhid) S.sfx('crack');
   drawGrid(); drawNodes(); hud(); checkWin();
 }
 
 return {
-  key: 'corro', title: 'Letras en Corro', logo: 'Letras<br>en Corro', tagline: 'Une las letras del corro y llena el crucigrama',
-  worldLen: WORLD_LEN, dailyLevel: 140, firstTip: 'Desliza el dedo por las letras del corro para formar las palabras del crucigrama.',
+  key: 'corro', title: 'La Ventolera de Letras', logo: 'La Ventolera<br>de Letras', tagline: 'Une las letras del corro y llena el crucigrama',
+  worldLen: WORLD_LEN, dailyLevel: 140, firstTip: 'Desliza el dedo de letra en letra, sin levantarlo, para formar las palabras del crucigrama.',
   modeInfo: { facil: '4 pistas', medio: '2 pistas', dificil: '1 pista' },
   actionLabel: 'Pista', actionIcon: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   stats: [{ key: 'words', label: 'palabras del crucigrama' }, { key: 'extras', label: 'palabras extra' }],
@@ -138,13 +138,15 @@ return {
   ],
   introSprite: (c, i) => `<svg viewBox="0 0 40 40"><rect x="4" y="4" width="32" height="32" rx="9" fill="${c}"/><text x="20" y="28" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" font-family="sans-serif">${'CORROÑ'[i % 6]}</text></svg>`,
   build(ctx) {
-    const lv = makeLevel(ctx.level, ctx.mode, ctx.seed); st = newState(lv); if (ctx.daily) st.hints = 2;
+    const lv = makeLevel(ctx.level, ctx.mode, ctx.seed, !!ctx.daily); st = newState(lv); if (ctx.daily) st.hints = 2;
     order = lv.letters.map((_, j) => j); path = []; finger = null; pop = new Set();
     ctx.el.innerHTML = '<svg id="corro" role="img" aria-label="Crucigrama y corro de letras"></svg>'; svgEl = ctx.el.firstChild;
     svgEl.addEventListener('pointerdown', down); svgEl.addEventListener('pointermove', move);
     svgEl.addEventListener('pointerup', lift); svgEl.addEventListener('pointercancel', lift);
     measure(); render(); this.skin(S.skin()); hud();
-    const p = lv.spec, tip = lv.hidden >= 0 ? `Una letra está tapada: se destapa al encontrar ${lv.hiddenAfter} palabras.` : p.lives ? 'Cuidado: las palabras que no existen cuestan un corazón.' : '';
+    // en los tres primeros niveles de cada mundo manda la ayuda del mundo (el armazón la pone si aquí no hay otra)
+    const p = lv.spec, early = !ctx.daily && p.world < 10 && (ctx.level - 1) % WORLD_LEN < 3, tip = early ? '' : [lv.seconds ? (lv.hidden >= 0 || p.lives ? 'Con reloj.' : 'Con reloj: llena el crucigrama antes de que se acabe el tiempo.') : '',
+      lv.hidden >= 0 ? `Una letra está tapada: se destapa al encontrar ${lv.hiddenAfter} palabras.` : p.lives ? 'Cuidado: las palabras que no existen cuestan un corazón.' : ''].filter(Boolean).join(' ');
     return { seconds: lv.seconds, tip };
   },
   action: useHint,
