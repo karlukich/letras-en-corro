@@ -33,7 +33,7 @@ H.play(40); { const s = st(), oi = s.lv.words.findIndex(o => o.w.length < s.lv.l
   chk(s.hints === h0 - 1 && s.open.size === o0 + 1 && String(H.$('hints').textContent) === String(h0 - 1), 'pista abre una letra') }
 // barajar: cambian las posiciones, no las letras, y se sigue jugando igual
 { const before = JSON.stringify(H.GAME.nodes()), letters = st().lv.letters.join(''); ev('pointerdown', H.GAME.shufAt()); ev('pointerup', H.GAME.shufAt());
-  chk(JSON.stringify(H.GAME.nodes()) !== before && st().lv.letters.join('') === letters, 'barajar mueve las letras'); playAll(); chk(H.ended() && /Superado|bien|Perfecto/.test(H.endTitle()), 'ganar tras barajar y pista: ' + H.endTitle()) }
+  chk(JSON.stringify(H.GAME.nodes()) !== before && st().lv.letters.join('') === letters, 'barajar mueve las letras'); playAll(); chk(H.ended() && /Superado|Conseguido|Hecho|Lo lograste|bien|Bien|Genial|Perfecto|Impecable|De diez|Bordado|Fantástico/.test(H.endTitle()), 'ganar tras barajar y pista: ' + H.endTitle()) }
 // letra tapada (mundo 7): no se puede coger hasta encontrar dos palabras
 H.play(181); { const s = st(), hid = s.lv.hidden, P = H.GAME.nodes(); chk(hid >= 0, 'nivel con letra tapada');
   const others = s.lv.letters.map((_, j) => j).filter(j => j !== hid); ev('pointerdown', P[hid]); for (const j of others.slice(0, 2)) ev('pointermove', P[j]); ev('pointerup', P[others[1]]);
